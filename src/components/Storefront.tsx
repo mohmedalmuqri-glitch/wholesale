@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState, useEffect, useCallback } from 'react';
 import {
   Bell,
+  Bot,
   CircleHelp,
   Percent,
   Search,
@@ -24,6 +25,7 @@ import { supabase } from '@/lib/supabase';
 import { useBanners } from '@/hooks/useBanners';
 import { OfferSection } from './OfferSection';
 import { NotificationsPanel } from './NotificationsPanel';
+import { AIAssistant } from './AIAssistant';
 import { useFcm } from '@/hooks/useFcm';
 import { fetchNotifications, fetchReadNotificationIds } from '@/lib/db';
 
@@ -47,6 +49,7 @@ export function Storefront({ categories, products, offerCategories, design }: St
   const [orderRefreshKey, setOrderRefreshKey] = useState(0);
   const [hideOffers, setHideOffers] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const { notify } = useToast();
   const { banners } = useBanners();
@@ -194,6 +197,18 @@ export function Storefront({ categories, products, offerCategories, design }: St
     setCart((prev) => prev.filter((i) => !(i.productId === productId && i.unit === unit)));
   const clear = () => setCart([]);
 
+  const addToCartBatch = (productId: string, unit: CartUnit, qty: number) => {
+    setCart((prev) => {
+      const existing = prev.find((i) => i.productId === productId && i.unit === unit);
+      if (existing) {
+        return prev.map((i) =>
+          i.productId === productId && i.unit === unit ? { ...i, qty: i.qty + qty } : i
+        );
+      }
+      return [...prev, { productId, unit, qty }];
+    });
+  };
+
   const handleCustomerSaved = (c: Customer) => {
     setCustomerId(c.id);
     setCustomer(c);
@@ -224,6 +239,14 @@ export function Storefront({ categories, products, offerCategories, design }: St
           )}
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setAssistantOpen(true)}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-brand-700 text-white shadow-soft transition hover:brightness-110 active:scale-95"
+              aria-label="المساعد الذكي"
+            >
+              <Bot size={18} />
+            </button>
             <button
               type="button"
               onClick={() => setNotifOpen(true)}
@@ -352,6 +375,14 @@ export function Storefront({ categories, products, offerCategories, design }: St
           onClose={() => setChoiceProduct(null)}
         />
       )}
+
+      <AIAssistant
+        open={assistantOpen}
+        onClose={() => setAssistantOpen(false)}
+        products={products}
+        cart={cart}
+        onAddToCart={addToCartBatch}
+      />
 
       <NotificationsPanel
         open={notifOpen}

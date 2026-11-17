@@ -68,11 +68,6 @@ export function ProfileTab({ customer, onSaved }: ProfileTabProps) {
     );
   };
 
-  const mapsUrl =
-    lat != null && lng != null
-      ? `https://www.google.com/maps?q=${lat},${lng}`
-      : '';
-
   const save = async () => {
     if (!userName.trim()) return notify('الرجاء إدخال اسم المستخدم', 'error');
     if (!businessName.trim()) return notify('الرجاء إدخال اسم النشاط التجاري', 'error');

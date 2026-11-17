@@ -22,9 +22,7 @@ import {
   ClipboardList,
   Users,
   MapPin,
-  ExternalLink,
   Phone,
-  Store,
   Tag,
   BarChart3,
   Download,
@@ -33,7 +31,7 @@ import {
   Palette,
   Settings,
 } from 'lucide-react';
-import type { Category, Customer, OfferCategory, Order, OrderItem, OrderStatus, PaymentMethod, Product } from '@/types';
+import type { Category, OfferCategory, Order, OrderItem, OrderStatus, PaymentMethod, Product } from '@/types';
 import { AdminSettingsTab } from './AdminSettingsTab';
 import { DesignSettingsTab } from './DesignSettingsTab';
 import { BannerSlidesAdminTab } from './BannerSlidesAdminTab';
@@ -52,7 +50,6 @@ import {
   updateProduct,
   deleteProduct as dbDeleteProduct,
   fetchAllOrders,
-  fetchAllCustomers,
   updateOrderStatus,
   updateOrder,
   fetchBanners,
@@ -101,7 +98,6 @@ export function Admin({ categories, products, onRefresh, offerCategories }: Admi
   const [draft, setDraft] = useState<ProductDraft>(EMPTY_DRAFT);
   const [editing, setEditing] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [showBatch, setShowBatch] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const { notify } = useToast();
@@ -291,7 +287,6 @@ export function Admin({ categories, products, onRefresh, offerCategories }: Admi
         {tab === 'products' ? (
           <ProductsTab
             products={sortedProducts}
-            categories={categories}
             onAdd={openAdd}
             onEdit={openEdit}
             onDelete={handleDeleteProduct}
@@ -339,13 +334,11 @@ export function Admin({ categories, products, onRefresh, offerCategories }: Admi
 
 function ProductsTab({
   products,
-  categories,
   onAdd,
   onEdit,
   onDelete,
 }: {
   products: Product[];
-  categories: Category[];
   onAdd: () => void;
   onEdit: (p: Product) => void;
   onDelete: (id: string, name: string) => void;
@@ -1901,6 +1894,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 /* ---------------- Banners admin tab ---------------- */
 
+// NOTE: BannersAdminTab is retained for reference but currently unused.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function BannersAdminTab() {
   const { notify } = useToast();
   const [banners, setBanners] = useState<Record<string, AppBanner | null>>({

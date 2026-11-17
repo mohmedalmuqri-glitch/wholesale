@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, Package, Loader2, Clock, MapPin } from 'lucide-react';
+import { ClipboardList, Loader2, Clock, MapPin } from 'lucide-react';
 import type { Order, OrderStatus } from '@/types';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '@/types';
 import { formatSAR } from '@/utils';
