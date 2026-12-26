@@ -8,6 +8,8 @@ import {
   ShoppingCart,
   Package,
   Check,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import type { AppBanner, BottomTab, CartItem, Category, CartUnit, ComponentId, Customer, DesignSettings, HomeSectionId, OfferCategory, Product } from '@/types';
 import { STORAGE_KEYS } from '@/types';
@@ -34,9 +36,12 @@ type StorefrontProps = {
   products: Product[];
   offerCategories: OfferCategory[];
   design: DesignSettings;
+  dataLoading?: boolean;
+  dataError?: string | null;
+  onRetry?: () => void;
 };
 
-export function Storefront({ categories, products, offerCategories, design }: StorefrontProps) {
+export function Storefront({ categories, products, offerCategories, design, dataLoading = false, dataError = null, onRetry }: StorefrontProps) {
   const [query, setQuery] = useState('');
   const [activeCat, setActiveCat] = useState<string>('all');
   const [activeTab, setActiveTab] = useState<BottomTab>('home');
@@ -320,7 +325,11 @@ export function Storefront({ categories, products, offerCategories, design }: St
         />
       ) : activeTab === 'store' ? (
         <main className="max-w-5xl mx-auto px-4 sm:px-6 py-4 pb-32">
-          {filtered.length === 0 ? (
+          {products.length === 0 && dataLoading ? (
+            <ProductsSkeleton />
+          ) : products.length === 0 && dataError ? (
+            <DataErrorState message={dataError} onRetry={onRetry} />
+          ) : filtered.length === 0 ? (
             <EmptyState query={query} hasProducts={products.length > 0} />
           ) : (
             <div className={design.product_layout === 'list' ? 'flex flex-col gap-3' : 'grid grid-cols-2 gap-3 sm:gap-4'}>
@@ -739,6 +748,46 @@ function EmptyState({ query, hasProducts }: { query: string; hasProducts: boolea
         <p className="text-base font-medium">لا توجد منتجات في هذا القسم</p>
       ) : (
         <p className="text-base font-medium">لا توجد منتجات بعد</p>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- Loading skeleton & error state ---------------- */
+
+function ProductsSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:gap-4" aria-busy="true" aria-label="جارٍ التحميل">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="bg-white rounded-2xl border border-sand-200 overflow-hidden shadow-card">
+          <div className="aspect-square bg-sand-100 animate-pulse" />
+          <div className="p-3 space-y-2">
+            <div className="h-4 w-3/4 rounded bg-sand-100 animate-pulse" />
+            <div className="h-4 w-1/2 rounded bg-sand-100 animate-pulse" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DataErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
+      <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500">
+        <AlertTriangle size={28} />
+      </span>
+      <p className="text-base font-bold text-sand-800">تعذر تحميل المنتجات</p>
+      <p className="mt-1 text-sm text-sand-500">{message}</p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-4 flex h-11 items-center gap-2 rounded-full bg-brand-600 px-6 text-sm font-bold text-white transition hover:bg-brand-700 active:scale-95"
+        >
+          <Loader2 size={16} />
+          إعادة المحاولة
+        </button>
       )}
     </div>
   );

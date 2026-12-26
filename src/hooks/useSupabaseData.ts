@@ -4,7 +4,23 @@ import { mapCategory, mapOfferCategory, mapProduct } from '@/lib/mappers';
 import type { Category, OfferCategory, Product } from '@/types';
 
 const CACHE_KEY = 'tajeri_data_cache_v3';
-const CACHE_TTL_MS = 5 * 60 * 1000;
+const FETCH_TIMEOUT_MS = 15000;
+
+function withTimeout<T>(promise: PromiseLike<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), FETCH_TIMEOUT_MS);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
 
 type CachedData = {
   categories: Category[];
@@ -26,9 +42,7 @@ function readCache(): CachedData | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as CachedData;
-    if (Date.now() - parsed.timestamp > CACHE_TTL_MS) return null;
-    return parsed;
+    return JSON.parse(raw) as CachedData;
   } catch {
     return null;
   }
@@ -53,18 +67,24 @@ export function useSupabaseData(): DataState {
   const refresh = useCallback(async () => {
     try {
       const [catRes, offerCatRes, prodRes] = await Promise.all([
-        supabase
-          .from('categories')
-          .select('id,name,color,image,active_image,parent_id,sort_order,created_at')
-          .order('created_at', { ascending: true }),
-        supabase
-          .from('offer_categories')
-          .select('id,name,created_at')
-          .order('created_at', { ascending: true }),
-        supabase
-          .from('products')
-          .select('id,name,category_id,price,image,description,full_carton_units,half_carton_enabled,half_carton_price,half_carton_units,stock,is_offer,offer_category_id,discount_percentage,old_price,created_at')
-          .order('created_at', { ascending: false }),
+        withTimeout(
+          supabase
+            .from('categories')
+            .select('id,name,color,image,active_image,parent_id,sort_order,created_at')
+            .order('created_at', { ascending: true })
+        ),
+        withTimeout(
+          supabase
+            .from('offer_categories')
+            .select('id,name,created_at')
+            .order('created_at', { ascending: true })
+        ),
+        withTimeout(
+          supabase
+            .from('products')
+            .select('id,name,category_id,price,image,description,full_carton_units,half_carton_enabled,half_carton_price,half_carton_units,stock,is_offer,offer_category_id,discount_percentage,old_price,created_at')
+            .order('created_at', { ascending: false })
+        ),
       ]);
 
       if (catRes.error) throw catRes.error;
@@ -81,7 +101,10 @@ export function useSupabaseData(): DataState {
       writeCache(cats, offerCats, prods);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر تحميل البيانات');
+      const message = err instanceof Error && err.message === 'timeout'
+        ? 'الاتصال بطيء جداً، حاول تحديث البيانات'
+        : err instanceof Error ? err.message : 'تعذر تحميل البيانات';
+      setError(message);
     } finally {
       setLoading(false);
     }
