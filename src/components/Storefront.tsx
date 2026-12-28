@@ -325,6 +325,7 @@ export function Storefront({ categories, products, offerCategories, design, data
         />
       ) : activeTab === 'store' ? (
         <main className="max-w-5xl mx-auto px-4 sm:px-6 py-4 pb-32">
+          {dataError && products.length > 0 && <StaleDataBanner onRetry={onRetry} />}
           {products.length === 0 && dataLoading ? (
             <ProductsSkeleton />
           ) : products.length === 0 && dataError ? (
@@ -787,6 +788,46 @@ function DataErrorState({ message, onRetry }: { message: string; onRetry?: () =>
         >
           <Loader2 size={16} />
           إعادة المحاولة
+        </button>
+      )}
+    </div>
+  );
+}
+
+function StaleDataBanner({ onRetry }: { onRetry?: () => void }) {
+  const [lastSync, setLastSync] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('tajeri_data_cache_v3');
+      if (raw) {
+        const parsed = JSON.parse(raw) as { timestamp?: number };
+        if (parsed.timestamp) {
+          setLastSync(new Date(parsed.timestamp).toLocaleString('ar', { dateStyle: 'short', timeStyle: 'short' }));
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  return (
+    <div className="mb-4 flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center gap-2 text-sm text-amber-800">
+        <AlertTriangle size={18} className="shrink-0" />
+        <span>
+          تُعرض بيانات محفوظة سابقاً
+          {lastSync && <span className="text-amber-600"> (آخر تحديث: {lastSync})</span>}
+        </span>
+      </div>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-amber-500 px-4 text-xs font-bold text-white transition hover:bg-amber-600"
+        >
+          <Loader2 size={14} />
+          تحديث الآن
         </button>
       )}
     </div>

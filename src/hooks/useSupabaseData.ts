@@ -5,6 +5,8 @@ import type { Category, OfferCategory, Product } from '@/types';
 
 const CACHE_KEY = 'tajeri_data_cache_v3';
 const FETCH_TIMEOUT_MS = 15000;
+const REALTIME_RETRY_MS = 10000;
+const REALTIME_MAX_RETRIES = 5;
 
 function withTimeout<T>(promise: PromiseLike<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -56,6 +58,31 @@ function writeCache(categories: Category[], offerCategories: OfferCategory[], pr
   }
 }
 
+/** Builds a clear Arabic error message from any fetch failure shape. */
+function describeError(err: unknown): string {
+  if (err instanceof Error && err.message === 'timeout') {
+    return 'الاتصال بالخادم تجاوز 15 ثانية (مهلة زمنية)';
+  }
+
+  const e = err as { message?: string; code?: string; details?: string; hint?: string } | null;
+  if (!e) return 'خطأ غير معروف';
+
+  const rawMessage = e.message ?? '';
+  const parts: string[] = [];
+
+  // Network-level failures surface as TypeError "Failed to fetch" in browsers.
+  if (rawMessage === 'Failed to fetch' || rawMessage === 'NetworkError when attempting to fetch resource.') {
+    return 'انقطاع في الشبكة: تعذر الوصول إلى الخادم، تحقق من اتصالك بالإنترنت';
+  }
+
+  if (e.code) parts.push(`كود الخطأ: ${e.code}`);
+  if (rawMessage) parts.push(rawMessage);
+  if (e.details) parts.push(e.details);
+  if (e.hint) parts.push(e.hint);
+
+  return parts.length > 0 ? parts.join(' - ') : 'تعذر تحميل البيانات';
+}
+
 export function useSupabaseData(): DataState {
   const [categories, setCategories] = useState<Category[]>([]);
   const [offerCategories, setOfferCategories] = useState<OfferCategory[]>([]);
@@ -63,6 +90,8 @@ export function useSupabaseData(): DataState {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const didInit = useRef(false);
+  const realtimeRetries = useRef(0);
+  const realtimeRetryTimer = useRef<number | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -101,14 +130,40 @@ export function useSupabaseData(): DataState {
       writeCache(cats, offerCats, prods);
       setError(null);
     } catch (err) {
-      const message = err instanceof Error && err.message === 'timeout'
-        ? 'الاتصال بطيء جداً، حاول تحديث البيانات'
-        : err instanceof Error ? err.message : 'تعذر تحميل البيانات';
-      setError(message);
+      // Keep showing cached data if we have it; the UI only surfaces the
+      // error banner when there is nothing to display.
+      setError(describeError(err));
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const subscribeRealtime = useCallback(() => {
+    if (realtimeRetryTimer.current) {
+      clearTimeout(realtimeRetryTimer.current);
+      realtimeRetryTimer.current = null;
+    }
+
+    const channel = supabase
+      .channel('tajeri-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'offer_categories' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, refresh)
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          // Silent auto-retry with a cap so a dead socket never crashes the page.
+          if (realtimeRetries.current < REALTIME_MAX_RETRIES) {
+            realtimeRetries.current += 1;
+            realtimeRetryTimer.current = window.setTimeout(() => {
+              supabase.removeChannel(channel);
+              subscribeRealtime();
+            }, REALTIME_RETRY_MS * realtimeRetries.current);
+          }
+        } else if (status === 'SUBSCRIBED') {
+          realtimeRetries.current = 0;
+        }
+      });
+  }, [refresh]);
 
   useEffect(() => {
     const cached = readCache();
@@ -122,18 +177,15 @@ export function useSupabaseData(): DataState {
     if (didInit.current) return;
     didInit.current = true;
     refresh();
-
-    const channel = supabase
-      .channel('tajeri-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'offer_categories' }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, refresh)
-      .subscribe();
+    subscribeRealtime();
 
     return () => {
-      supabase.removeChannel(channel);
+      if (realtimeRetryTimer.current) {
+        clearTimeout(realtimeRetryTimer.current);
+        realtimeRetryTimer.current = null;
+      }
     };
-  }, [refresh]);
+  }, [refresh, subscribeRealtime]);
 
   return { categories, offerCategories, products, loading, error, refresh };
 }
