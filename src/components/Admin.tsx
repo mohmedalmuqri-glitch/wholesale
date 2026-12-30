@@ -41,7 +41,7 @@ import { CategoriesManagementTab } from './CategoriesManagementTab';
 import { NotificationsAdminTab } from './NotificationsAdminTab';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, PAYMENT_METHOD_LABELS } from '@/types';
 import { useToast } from './Toast';
-import { fileToResizedDataURL, formatSAR } from '@/utils';
+import { fileToResizedDataURL, formatSAR, describeSupabaseError } from '@/utils';
 import { navigate } from '@/hooks/useHashRoute';
 import { supabase } from '@/lib/supabase';
 import {
@@ -101,6 +101,15 @@ export function Admin({ categories, products, onRefresh, offerCategories }: Admi
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const { notify } = useToast();
+  const autoRefreshed = useRef(false);
+
+  // If categories failed to load on app start, retry once when the admin opens.
+  useEffect(() => {
+    if (categories.length === 0 && !autoRefreshed.current) {
+      autoRefreshed.current = true;
+      void onRefresh();
+    }
+  }, [categories.length, onRefresh]);
 
   const sortedProducts = useMemo(
     () => products.filter((product) => !product.is_offer).sort((a, b) => (b.created_at > a.created_at ? 1 : -1)),
@@ -207,7 +216,7 @@ export function Admin({ categories, products, onRefresh, offerCategories }: Admi
       await onRefresh();
       closeForm();
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'فشل حفظ المنتج', 'error');
+      notify(describeSupabaseError(err), 'error');
     } finally {
       setSaving(false);
     }

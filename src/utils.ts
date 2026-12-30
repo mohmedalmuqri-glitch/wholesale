@@ -4,6 +4,30 @@ export function formatSAR(value: number): string {
   return `${rounded.toLocaleString('ar-EG', { maximumFractionDigits: 2 })} ر.ي`;
 }
 
+/** Build a clear Arabic error message from any Supabase / network failure shape. */
+export function describeSupabaseError(err: unknown): string {
+  if (err instanceof Error && err.message === 'timeout') {
+    return 'الاتصال بالخادم تجاوز المهلة الزمنية، تحقق من اتصالك بالإنترنت';
+  }
+
+  const e = err as { message?: string; code?: string; details?: string; hint?: string } | null;
+  if (!e) return 'خطأ غير معروف';
+
+  const rawMessage = e.message ?? '';
+
+  if (rawMessage === 'Failed to fetch' || rawMessage === 'NetworkError when attempting to fetch resource.') {
+    return 'انقطاع في الشبكة: تعذر الوصول إلى الخادم، تحقق من اتصالك بالإنترنت';
+  }
+
+  const parts: string[] = [];
+  if (e.code) parts.push(`كود الخطأ: ${e.code}`);
+  if (rawMessage) parts.push(rawMessage);
+  if (e.details) parts.push(`التفاصيل: ${e.details}`);
+  if (e.hint) parts.push(`تلميح: ${e.hint}`);
+
+  return parts.length > 0 ? parts.join(' — ') : 'تعذر تنفيذ العملية';
+}
+
 /** Generate a short unique id. */
 export function uid(prefix = 'id'): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;

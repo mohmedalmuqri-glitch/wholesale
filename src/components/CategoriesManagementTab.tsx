@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Boxes, ImagePlus, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { Category, Product } from '@/types';
-import { fileToResizedDataURL } from '@/utils';
+import { fileToResizedDataURL, describeSupabaseError } from '@/utils';
 import { deleteCategory, insertCategory, updateCategory } from '@/lib/db';
 import { useToast } from './Toast';
 
@@ -58,7 +58,7 @@ export function CategoriesManagementTab({ categories, products, onRefresh }: Pro
       setDraft(EMPTY);
       setOpen(false);
     } catch (error) {
-      notify(error instanceof Error ? error.message : 'تعذر حفظ التصنيف', 'error');
+      notify(describeSupabaseError(error), 'error');
     } finally {
       setSaving(false);
     }
